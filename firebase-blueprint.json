@@ -1,0 +1,405 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile preferences including active role (PARENT or STUDENT), active family ID, and automatic reminder schedule.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the family space."
+        },
+        "activeRole": {
+          "type": "string",
+          "enum": ["PARENT", "STUDENT"],
+          "description": "Currently selected UI profile mode on this device."
+        },
+        "activeFamilyId": {
+          "type": "string",
+          "description": "ID of the active shared family group."
+        },
+        "remindersEnabled": {
+          "type": "boolean",
+          "description": "Whether daily automatic homework/goal reminders are enabled."
+        },
+        "reminderHour": {
+          "type": "integer",
+          "description": "Hour of day (0-23) for the daily automatic reminder."
+        },
+        "reminderMinute": {
+          "type": "integer",
+          "description": "Minute of hour (0-59) for the daily automatic reminder."
+        },
+        "deadlineAlertsEnabled": {
+          "type": "boolean",
+          "description": "Whether automatic deadline notifications before each homework due date are enabled."
+        },
+        "advanceReminderHours": {
+          "type": "integer",
+          "description": "Hours before homework due date (1-72) to trigger an automatic deadline notification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "activeRole", "remindersEnabled", "reminderHour", "reminderMinute", "createdAt", "updatedAt"]
+    },
+    "Family": {
+      "title": "Family",
+      "description": "Shared family workspace synchronizing parents and students in real time.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Family workspace name."
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Primary student's first name."
+        },
+        "childrenNames": {
+          "type": "array",
+          "description": "Optional list (max 8) of children's first names tracked in the family."
+        },
+        "customSubjects": {
+          "type": "array",
+          "description": "Optional list (max 20) of custom school subjects added by the family."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the family creator."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (max 10) of Firebase Auth UIDs belonging to this family."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "6-character alphanumeric invitation code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["name", "studentName", "ownerId", "memberUids", "inviteCode", "createdAt", "updatedAt"]
+    },
+    "FamilyInvite": {
+      "title": "FamilyInvite",
+      "description": "Invitation lookup document keyed by 6-character invite code.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "description": "Target family document ID."
+        },
+        "familyName": {
+          "type": "string",
+          "description": "Target family display name."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner UID of the target family."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["familyId", "familyName", "ownerId", "createdAt"]
+    },
+    "HomeworkTask": {
+      "title": "HomeworkTask",
+      "description": "Shared homework task tracked across parent and student devices.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "description": "Parent family ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized family member UIDs for zero-lookup security rules."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Creator Firebase Auth UID."
+        },
+        "subject": {
+          "type": "string",
+          "description": "School subject name."
+        },
+        "title": {
+          "type": "string",
+          "description": "Homework task title."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional instructions or chapter details."
+        },
+        "dueDateMillis": {
+          "type": "integer",
+          "description": "Due date in UTC epoch milliseconds."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["HIGH", "NORMAL", "LOW"],
+          "description": "Urgency level."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the student has marked the homework done."
+        },
+        "parentValidated": {
+          "type": "boolean",
+          "description": "Whether a parent has reviewed and validated the completed homework."
+        },
+        "estimatedMinutes": {
+          "type": "integer",
+          "description": "Estimated study duration in minutes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["familyId", "memberUids", "createdBy", "subject", "title", "dueDateMillis", "priority", "completed", "parentValidated", "estimatedMinutes", "createdAt", "updatedAt"]
+    },
+    "GradeEntry": {
+      "title": "GradeEntry",
+      "description": "School grade entry per subject.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "description": "Parent family ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized family member UIDs."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Creator Firebase Auth UID."
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Optional child first name associated with this grade."
+        },
+        "subject": {
+          "type": "string",
+          "description": "School subject name."
+        },
+        "assessmentTitle": {
+          "type": "string",
+          "description": "Assessment or exam label."
+        },
+        "score": {
+          "type": "number",
+          "description": "Numeric grade obtained."
+        },
+        "maxScore": {
+          "type": "number",
+          "description": "Maximum possible score (e.g. 20)."
+        },
+        "coefficient": {
+          "type": "number",
+          "description": "Weight coefficient for subject average."
+        },
+        "dateMillis": {
+          "type": "integer",
+          "description": "Assessment date in epoch milliseconds."
+        },
+        "teacherComment": {
+          "type": "string",
+          "description": "Optional teacher or parent comment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["familyId", "memberUids", "createdBy", "subject", "assessmentTitle", "score", "maxScore", "coefficient", "dateMillis", "createdAt", "updatedAt"]
+    },
+    "WeeklyGoal": {
+      "title": "WeeklyGoal",
+      "description": "Weekly study or habit goal shared between parents and student.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "description": "Parent family ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized family member UIDs."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Creator Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Goal title."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Related school subject or General."
+        },
+        "targetCount": {
+          "type": "integer",
+          "description": "Target completions for the week."
+        },
+        "currentCount": {
+          "type": "integer",
+          "description": "Current completed sessions."
+        },
+        "rewardNote": {
+          "type": "string",
+          "description": "Optional family encouragement or reward note."
+        },
+        "weekLabel": {
+          "type": "string",
+          "description": "Week label (e.g. Semaine 51)."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether targetCount has been reached."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["familyId", "memberUids", "createdBy", "title", "subject", "targetCount", "currentCount", "weekLabel", "completed", "createdAt", "updatedAt"]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "Weekly school class or activity slot in the shared family timetable.",
+      "type": "object",
+      "properties": {
+        "familyId": {
+          "type": "string",
+          "description": "Parent family ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized family member UIDs."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Creator Firebase Auth UID."
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Optional child first name associated with this timetable slot."
+        },
+        "dayOfWeek": {
+          "type": "integer",
+          "description": "Day of week (1 = Monday through 6 = Saturday)."
+        },
+        "startMinutes": {
+          "type": "integer",
+          "description": "Start time in minutes since midnight (360-1320)."
+        },
+        "endMinutes": {
+          "type": "integer",
+          "description": "End time in minutes since midnight (greater than startMinutes, max 1380)."
+        },
+        "subject": {
+          "type": "string",
+          "description": "School subject name."
+        },
+        "room": {
+          "type": "string",
+          "description": "Optional classroom or location."
+        },
+        "teacher": {
+          "type": "string",
+          "description": "Optional teacher name."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional equipment or preparation note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["familyId", "memberUids", "createdBy", "dayOfWeek", "startMinutes", "endMinutes", "subject", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user preferences, active role, and reminder schedule."
+    },
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/Family" },
+      "description": "Shared family workspace metadata and member list."
+    },
+    "/family_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/FamilyInvite" },
+      "description": "6-character invite code mapping to a family workspace."
+    },
+    "/homeworks/{homeworkId}": {
+      "schema": { "$ref": "#/entities/HomeworkTask" },
+      "description": "Shared homework tasks scoped to family memberUids."
+    },
+    "/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/GradeEntry" },
+      "description": "Shared school grades per subject scoped to family memberUids."
+    },
+    "/weekly_goals/{goalId}": {
+      "schema": { "$ref": "#/entities/WeeklyGoal" },
+      "description": "Shared weekly goals scoped to family memberUids."
+    },
+    "/timetable_slots/{slotId}": {
+      "schema": { "$ref": "#/entities/TimetableSlot" },
+      "description": "Shared weekly timetable slots per child scoped to family memberUids."
+    }
+  }
+}

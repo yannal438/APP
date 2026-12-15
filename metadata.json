@@ -1,0 +1,6 @@
+{
+  "name": "ScoFamille",
+  "description": "Organisateur familial de tâches et suivi scolaire partagé entre parents et enfants avec synchronisation en temps réel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

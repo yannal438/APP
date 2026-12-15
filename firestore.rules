@@ -1,0 +1,348 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidMemberList(members) {
+      return members is list &&
+             members.size() >= 1 &&
+             members.size() <= 10 &&
+             members[0] is string;
+    }
+
+    function isValidRole(role) {
+      return role is string && role in ['PARENT', 'STUDENT'];
+    }
+
+    function isValidPriority(priority) {
+      return priority is string && priority in ['HIGH', 'NORMAL', 'LOW'];
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             isValidRole(data.activeRole) &&
+             (!('activeFamilyId' in data) || (data.activeFamilyId is string && isValidId(data.activeFamilyId))) &&
+             data.remindersEnabled is bool &&
+             data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23 &&
+             data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59 &&
+             (!('deadlineAlertsEnabled' in data) || data.deadlineAlertsEnabled is bool) &&
+             (!('advanceReminderHours' in data) || (data.advanceReminderHours is int && data.advanceReminderHours >= 1 && data.advanceReminderHours <= 72)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChildrenList(children) {
+      return children is list &&
+             children.size() <= 8 &&
+             (children.size() == 0 || (children[0] is string && children[0].size() >= 1 && children[0].size() <= 40));
+    }
+
+    function isValidCustomSubjectsList(subjects) {
+      return subjects is list &&
+             subjects.size() <= 20 &&
+             (subjects.size() == 0 || (subjects[0] is string && subjects[0].size() >= 1 && subjects[0].size() <= 40));
+    }
+
+    function isValidFamily(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 40 &&
+             (!('childrenNames' in data) || isValidChildrenList(data.childrenNames)) &&
+             (!('customSubjects' in data) || isValidCustomSubjectsList(data.customSubjects)) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             isValidInviteCode(data.inviteCode) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFamilyInvite(data) {
+      return data.familyId is string && isValidId(data.familyId) &&
+             data.familyName is string && data.familyName.size() >= 1 && data.familyName.size() <= 60 &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidHomework(data) {
+      return data.familyId is string && isValidId(data.familyId) &&
+             isValidMemberList(data.memberUids) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.dueDateMillis is int && data.dueDateMillis > 0 &&
+             isValidPriority(data.priority) &&
+             data.completed is bool &&
+             data.parentValidated is bool &&
+             data.estimatedMinutes is int && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGrade(data) {
+      return data.familyId is string && isValidId(data.familyId) &&
+             isValidMemberList(data.memberUids) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             (!('studentName' in data) || (data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 40)) &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+             data.assessmentTitle is string && data.assessmentTitle.size() >= 1 && data.assessmentTitle.size() <= 100 &&
+             data.score is number && data.score >= 0 && data.score <= data.maxScore &&
+             data.maxScore is number && data.maxScore >= 1 && data.maxScore <= 100 &&
+             data.coefficient is number && data.coefficient >= 0.5 && data.coefficient <= 10.0 &&
+             data.dateMillis is int && data.dateMillis > 0 &&
+             (!('teacherComment' in data) || (data.teacherComment is string && data.teacherComment.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWeeklyGoal(data) {
+      return data.familyId is string && isValidId(data.familyId) &&
+             isValidMemberList(data.memberUids) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+             data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 30 &&
+             data.currentCount is int && data.currentCount >= 0 && data.currentCount <= data.targetCount &&
+             (!('rewardNote' in data) || (data.rewardNote is string && data.rewardNote.size() <= 100)) &&
+             data.weekLabel is string && data.weekLabel.size() >= 1 && data.weekLabel.size() <= 30 &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTimetableSlot(data) {
+      return data.familyId is string && isValidId(data.familyId) &&
+             isValidMemberList(data.memberUids) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             (!('studentName' in data) || (data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 40)) &&
+             data.dayOfWeek is int && data.dayOfWeek >= 1 && data.dayOfWeek <= 6 &&
+             data.startMinutes is int && data.startMinutes >= 360 && data.startMinutes <= 1320 &&
+             data.endMinutes is int && data.endMinutes > data.startMinutes && data.endMinutes <= 1380 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+             (!('room' in data) || (data.room is string && data.room.size() <= 40)) &&
+             (!('teacher' in data) || (data.teacher is string && data.teacher.size() <= 60)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 150)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTIONS ---
+
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'activeRole', 'remindersEnabled', 'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'activeRole', 'activeFamilyId', 'remindersEnabled', 'reminderHour', 'reminderMinute', 'deadlineAlertsEnabled', 'advanceReminderHours', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeRole', 'activeFamilyId', 'remindersEnabled', 'reminderHour', 'reminderMinute', 'deadlineAlertsEnabled', 'advanceReminderHours', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /families/{familyId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() && isValidId(familyId) && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(familyId) &&
+                       incoming().keys().hasAll(['name', 'studentName', 'ownerId', 'memberUids', 'inviteCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'studentName', 'childrenNames', 'customSubjects', 'ownerId', 'memberUids', 'inviteCode', 'createdAt', 'updatedAt']) &&
+                       isValidFamily(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       request.auth.uid in incoming().memberUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(familyId) &&
+                       isValidFamily(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Existing member updates family info, children list, subjects, or invite code
+                         (request.auth.uid in existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'studentName', 'childrenNames', 'customSubjects', 'inviteCode', 'updatedAt'])) ||
+                         // Action 2: Invited user joins the family memberUids list
+                         (!(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                          exists(/databases/$(database)/documents/family_invites/$(existing().inviteCode)))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(familyId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /family_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidInviteCode(inviteCode) &&
+                       incoming().keys().hasAll(['familyId', 'familyName', 'ownerId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['familyId', 'familyName', 'ownerId', 'createdAt']) &&
+                       isValidFamilyInvite(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       exists(/databases/$(database)/documents/families/$(incoming().familyId)) &&
+                       get(/databases/$(database)/documents/families/$(incoming().familyId)).data.ownerId == request.auth.uid;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidInviteCode(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+
+    match /homeworks/{homeworkId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() && isValidId(homeworkId) && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(homeworkId) &&
+                       incoming().keys().hasAll(['familyId', 'memberUids', 'createdBy', 'subject', 'title', 'dueDateMillis', 'priority', 'completed', 'parentValidated', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['familyId', 'memberUids', 'createdBy', 'subject', 'title', 'notes', 'dueDateMillis', 'priority', 'completed', 'parentValidated', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+                       isValidHomework(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       exists(/databases/$(database)/documents/families/$(incoming().familyId)) &&
+                       request.auth.uid in get(/databases/$(database)/documents/families/$(incoming().familyId)).data.memberUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(homeworkId) &&
+                       isValidHomework(incoming()) &&
+                       incoming().familyId == existing().familyId &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       request.auth.uid in existing().memberUids &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'title', 'notes', 'dueDateMillis', 'priority', 'completed', 'parentValidated', 'estimatedMinutes', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(homeworkId) && request.auth.uid in existing().memberUids;
+    }
+
+    match /grades/{gradeId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() && isValidId(gradeId) && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(gradeId) &&
+                       incoming().keys().hasAll(['familyId', 'memberUids', 'createdBy', 'subject', 'assessmentTitle', 'score', 'maxScore', 'coefficient', 'dateMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['familyId', 'memberUids', 'createdBy', 'studentName', 'subject', 'assessmentTitle', 'score', 'maxScore', 'coefficient', 'dateMillis', 'teacherComment', 'createdAt', 'updatedAt']) &&
+                       isValidGrade(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       exists(/databases/$(database)/documents/families/$(incoming().familyId)) &&
+                       request.auth.uid in get(/databases/$(database)/documents/families/$(incoming().familyId)).data.memberUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(gradeId) &&
+                       isValidGrade(incoming()) &&
+                       incoming().familyId == existing().familyId &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       request.auth.uid in existing().memberUids &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'subject', 'assessmentTitle', 'score', 'maxScore', 'coefficient', 'dateMillis', 'teacherComment', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(gradeId) && request.auth.uid in existing().memberUids;
+    }
+
+    match /weekly_goals/{goalId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() && isValidId(goalId) && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(goalId) &&
+                       incoming().keys().hasAll(['familyId', 'memberUids', 'createdBy', 'title', 'subject', 'targetCount', 'currentCount', 'weekLabel', 'completed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['familyId', 'memberUids', 'createdBy', 'title', 'subject', 'targetCount', 'currentCount', 'rewardNote', 'weekLabel', 'completed', 'createdAt', 'updatedAt']) &&
+                       isValidWeeklyGoal(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       exists(/databases/$(database)/documents/families/$(incoming().familyId)) &&
+                       request.auth.uid in get(/databases/$(database)/documents/families/$(incoming().familyId)).data.memberUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(goalId) &&
+                       isValidWeeklyGoal(incoming()) &&
+                       incoming().familyId == existing().familyId &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       request.auth.uid in existing().memberUids &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'targetCount', 'currentCount', 'rewardNote', 'weekLabel', 'completed', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(goalId) && request.auth.uid in existing().memberUids;
+    }
+
+    match /timetable_slots/{slotId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() && isValidId(slotId) && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(slotId) &&
+                       incoming().keys().hasAll(['familyId', 'memberUids', 'createdBy', 'dayOfWeek', 'startMinutes', 'endMinutes', 'subject', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['familyId', 'memberUids', 'createdBy', 'studentName', 'dayOfWeek', 'startMinutes', 'endMinutes', 'subject', 'room', 'teacher', 'note', 'createdAt', 'updatedAt']) &&
+                       isValidTimetableSlot(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       exists(/databases/$(database)/documents/families/$(incoming().familyId)) &&
+                       request.auth.uid in get(/databases/$(database)/documents/families/$(incoming().familyId)).data.memberUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(slotId) &&
+                       isValidTimetableSlot(incoming()) &&
+                       incoming().familyId == existing().familyId &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       request.auth.uid in existing().memberUids &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'dayOfWeek', 'startMinutes', 'endMinutes', 'subject', 'room', 'teacher', 'note', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(slotId) && request.auth.uid in existing().memberUids;
+    }
+  }
+}

@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">ScoFamille</string>
+    <string name="tagline">Organisateur familial et suivi scolaire en temps réel</string>
+    <string name="sign_in_google">Continuer avec Google</string>
+    <string name="role_parent">Parent</string>
+    <string name="role_student">Élève</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_homeworks">Devoirs</string>
+    <string name="nav_grades">Notes</string>
+    <string name="nav_goals">Objectifs</string>
+    <string name="nav_reminders">Rappels</string>
+    <string name="reminder_channel_name">Rappels scolaires ScoFamille</string>
+    <string name="reminder_channel_desc">Rappels automatiques pour les devoirs à rendre et les objectifs de la semaine</string>
+    <string name="deadline_channel_name">Alertes échéances devoirs</string>
+    <string name="deadline_channel_desc">Notifications automatiques avant la date limite d\'un devoir à rendre</string>
+</resources>
